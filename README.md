@@ -52,3 +52,9 @@ Run `node eval.mjs /path/to/sample_conversations.jsonl` against the separately s
 
 See [discovery](docs/discovery.md) and [walkthrough](docs/walkthrough.md).
 
+
+## Container deployment
+
+Build with docker build -t rescue . and mount a persistent writable volume at /data. Provide the secrets listed above via the host environment. Run node accounts.mjs admin once with the same volume before starting the service. The image expects HTTPS at the reverse proxy. For a localhost-only container set COOKIE_SECURE=false.
+
+See the [live demonstration](docs/demo.md) and [walkthrough](docs/walkthrough.md).

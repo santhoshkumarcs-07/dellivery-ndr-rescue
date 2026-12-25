@@ -4,24 +4,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dellivery · Rescue desk</title>
 <link rel="stylesheet" href="/index.css">
-<header><b class="logo">D</b><b>Dellivery</b><span><b id="identity"></b> <button id="logout">Sign out</button></span></header>
+<header><b class="logo">D</b><b>Dellivery</b><nav><button id="overview">Overview</button><button id="queue">Shipments</button></nav><span><b id="identity"></b> <button id="logout">Sign out</button></span></header>
 <main>
-<section><h1>Rescue desk</h1><button id="newCase" hidden>Add staff</button><button id="sync" class="primary">↻ Sync TMS</button></section>
+<section><div><h1 id="headingPage">Rescue overview</h1><small id="updated"></small></div><button id="newCase" hidden>Add staff</button><button id="sync" class="primary">↻ Sync TMS</button></section>
 <div id="metrics"></div>
-<article>
+<div id="analytics">
+<article><h2>Failed delivery reasons</h2><div id="reasons"></div></article>
+<article><h2>Conversation status</h2><div id="statuses"></div></article>
+</div>
+<article id="work">
+<section class="workTitle"><h2 id="queueTitle">Recent shipments</h2><button id="allCases">View all →</button></section>
 <div class="tools"><input id="search" placeholder="Search AWB, brand or city" aria-label="Search shipments">
 <select id="filter" aria-label="Status"><option value="">All statuses</option></select>
 <select id="reason" aria-label="Reason"><option value="">All reasons</option></select></div>
 <div class="row labels"><span>Shipment</span><span>Brand</span><span>Failure reason</span><span>Status</span><span>Opened</span></div>
 <div id="list"></div>
 </article>
-<p id="summary"></p>
+<section id="pagination"><p id="summary"></p><div><button id="previous">Previous</button> <button id="next">Next</button></div></section>
 </main>
 <dialog id="panel">
 <div id="detail"><section><h2 id="title"></h2><button id="close" aria-label="Close">✕</button></section><div id="info"></div></div>
 <div class="tabs"><button id="chat">Conversation</button> <button id="timeline">Timeline</button></div>
 <div id="thread"></div>
-<section id="actions" class="tools"><a id="link" target="_blank" rel="noopener">Open customer chat ↗</a><button id="resolve" hidden>Resolve shipment</button><button id="take" class="primary">Take over</button></section>
+<section id="actions" class="tools"><a id="link" target="_blank" rel="noopener">Open customer chat ↗</a><button id="copy">Copy link</button><button id="resolve" hidden>Resolve shipment</button><button id="take" class="primary">Take over</button></section>
 <form id="composer"><input id="message" required maxlength="2000" placeholder="Type a message" aria-label="Message" autocomplete="off"><button class="primary">Send</button></form>
 <div id="notice" role="status"></div>
 </dialog>
@@ -30,5 +35,6 @@
 <script src="/index.js"></script>
 <script src="/staff.js"></script>
 </html>
+
 
 

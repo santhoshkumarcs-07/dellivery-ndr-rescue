@@ -61,3 +61,52 @@ body{background:#f2f5fb;color:#19284c}
 .card:nth-child(4){border-color:#f3b36a}
 article{overflow:hidden}.row:hover{background:#f1f3ff}.labels{background:#e8edfa}
 #identity{color:white}
+[hidden]{display:none!important}
+body{background:#f5f6fa;color:#172443;font-family:Inter,system-ui,sans-serif}
+header{background:#101c36;padding:12px max(4%,calc((100% - 1180px)/2));gap:14px}
+header nav{display:flex;margin-left:28px;gap:6px}
+header nav button{background:transparent;margin:0;color:#b5c4dd}
+header nav .selected{background:#344568;color:white}
+header .logo{background:#6270ff}
+main{max-width:1240px;padding:28px 30px}
+h1{font-size:30px;letter-spacing:-1.2px}
+#updated{display:block;color:#69788e;margin-top:4px}
+#metrics{margin:22px 0 16px}
+.card{border:1px solid #e1e6f0;border-radius:13px;padding:18px 20px;font-weight:500}
+.card strong{font-size:30px;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.card:nth-child(3){background:#ecfaf5;border-color:#cceee2}
+#analytics{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-bottom:20px}
+#analytics article{padding:20px 24px}
+#analytics h2{margin-bottom:14px}
+.bar{display:grid;width:100%;grid-template-columns:1fr auto;text-align:left;gap:6px;border:0;padding:7px 0;font-weight:500;font-size:13px;text-transform:capitalize}
+.bar i{grid-column:1/-1;height:6px;background:#edf0f7;border-radius:8px;overflow:hidden}
+.bar em{display:block;height:100%;background:#5764e6;border-radius:8px}
+#statuses em{background:#21a58b}
+.bar:hover span{color:#434bdc}
+.workTitle{padding:14px 20px}
+.workTitle button{border:0;color:#434bdc}
+.labels{background:#f8f9fc;text-transform:uppercase;letter-spacing:.6px;font-size:11px}
+.row{padding:13px 20px}
+.row span{overflow-wrap:anywhere}
+.row span:nth-child(3){text-transform:capitalize}
+#pagination{padding:14px 0}
+#panel{width:min(720px,96%);box-shadow:0 18px 80px #111d3b33}
+#detail{padding:20px}
+#info{color:#65738b;margin-top:5px}
+.customer #info{color:#d9f7eb}
+#thread{background:#f5f7fb}
+#actions{justify-content:flex-start}
+#actions a{margin-right:auto}
+#editor{padding:10px}
+#notice:not(:empty){padding:12px}
+@media(max-width:760px){
+header{flex-wrap:wrap;padding:12px}
+header nav{order:3;width:100%;margin:0}
+header button{padding:8px}
+main{padding:18px 12px}
+#analytics{grid-template-columns:1fr}
+.card{padding:12px}
+.card strong{font-size:23px}
+h1{font-size:23px}
+#analytics article{padding:16px}
+}

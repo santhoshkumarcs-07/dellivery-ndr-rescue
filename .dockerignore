@@ -1,0 +1,9 @@
+*
+!package.json
+!server.mjs
+!workflow.mjs
+!accounts.mjs
+!tms.mjs
+!agent.mjs
+!public/
+!public/**

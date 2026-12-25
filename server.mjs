@@ -34,7 +34,18 @@ http.createServer(async(req,res)=>{
  res.setHeader('Content-Type','text/html; charset=utf-8')
  return res.end(html())
  }
- if(path==='/api/ops')return send(all().filter(s=>!s.evalMode))
+  if(path==='/api/ops'){
+ const cases=all().filter(s=>!s.evalMode)
+ if(req.url.endsWith('?summary=1'))return send(cases.map(({id,event:e,status,created,resolved,history})=>({
+ id,status,created,resolved,contacted:history.length>0,replied:history.some(m=>m.role==='customer'),
+ event:{awb:e.awb,brand:e.brand,reason_code:e.reason_code,address:{city:e.address?.city},language:e.customer?.preferred_language}
+ })))
+ return send(cases)
+ }
+ if(/^\/api\/ops\/[a-f0-9-]+$/.test(path)){
+ const s=load(path.split('/').pop())
+ return s&&!s.evalMode?send(s):send({},404)
+ }
  if(customer){
  const s=load(path.split('/').pop())
  if(!s||s.evalMode)return send({},404)
@@ -98,6 +109,7 @@ http.createServer(async(req,res)=>{
  })
  }catch{send({error:'Request could not be completed'},503)}
 }).listen(Number(PORT),()=>console.log('Listening on '+PORT))
+
 
 
 
