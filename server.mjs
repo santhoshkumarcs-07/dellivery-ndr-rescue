@@ -1,3 +1,4 @@
+import {session,login,logout,add} from './accounts.mjs'
 import http from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
@@ -56,7 +57,7 @@ function start(event,token,evalMode=false){
 async function write(s,token){
  const {action,payload,reply,uid}=s.pending
  try{
- await request(token,'/v1/shipments/'+encodeURIComponent(s.event.awb)+'/'+action,payload,uid)
+ await request(token,'/v1/shipments/'+encodeURIComponent(s.event.awb)+'/'+action,payload,uid,s.evalMode)
  }catch(error){
  if(error.status>=400 && error.status<500 && action!=='opt-out'){
  delete s.pending
@@ -97,7 +98,7 @@ async function respond(s,text,token,staff){
  let result
  try{
  result=await turn(s,text,async pin=>{
- const data=await request(token,'/v1/pincodes/'+encodeURIComponent(pin))
+ const data=await request(token,'/v1/pincodes/'+encodeURIComponent(pin),undefined,undefined,s.evalMode)
  log(s,'Pincode checked')
  return data.valid && data.serviceable
  })
@@ -185,7 +186,7 @@ if(process.env.POLL_ENABLED!=='false'){
  setInterval(poll,300000)
 }
 const html=()=>readFileSync('public/index.html')
-const auth=hash('Basic '+Buffer.from('ops:'+password).toString('base64'))
+
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','no-referrer')
@@ -196,9 +197,15 @@ http.createServer(async(req,res)=>{
  const evaluation=path.startsWith('/api/eval/conversations')
  const customer=/^\/(api\/)?chat\/[a-f0-9-]+$/.test(path)
  if(evaluation && EVAL_ENABLED!=='true')return send({},404)
- if(!evaluation&&!customer&&!timingSafeEqual(Buffer.from(auth),Buffer.from(hash(req.headers.authorization||'')))){
- res.setHeader('WWW-Authenticate','Basic realm="Dellivery"')
- return send({},401)
+ const user=session(req.headers.cookie)
+ if(!evaluation&&!customer){
+ if(req.method==='POST'&&req.headers['content-type']?.split(';')[0]!=='application/json')return send({},415)
+ if(!user.name&&path!=='/api/login'&&path!=='/')return send({},401)
+ if(path==='/'&&!user.name){
+ res.setHeader('Content-Type','text/html; charset=utf-8')
+ return res.end(readFileSync('public/login.html'))
+ }
+ if(path==='/api/me'&&user.name)return send({name:user.name,admin:user.name==='admin'})
  }
  if(req.method==='GET'){
  if(path==='/'||path.startsWith('/chat/')){
@@ -220,20 +227,27 @@ http.createServer(async(req,res)=>{
  if(raw.length>10000)return send({},413)
  }
  const body=JSON.parse(raw||'{}')
-  if(path==='/api/sandbox'){
- const {reason_code,language,customer_name}=body
- const created=await request(key,'/v1/sandbox/ndr',{reason_code,language,customer_name},randomUUID())
- const awb=created.awb||created.ndr?.awb
- const {events}=await page(key,1,awb)
- const event=events.find(e=>e.awb===awb)
- if(!event)return send({},503)
- return send({id:start(event,key).id})
+ const cookie='; Path=/; HttpOnly; SameSite=Strict'+(process.env.COOKIE_SECURE==='true'?'; Secure':'')
+ if(path==='/api/login'){
+ const token=login(body.name,body.password)
+ if(!token)return send({},401)
+ res.setHeader('Set-Cookie','desk='+token+cookie+'; Max-Age=28800')
+ return send({ok:true})
+ }
+ if(path==='/api/logout'){
+ logout(user.token)
+ res.setHeader('Set-Cookie','desk='+cookie+'; Max-Age=0')
+ return send({ok:true})
+ }
+ if(path==='/api/users'){
+ if(user.name!=='admin')return send({},403)
+ return add(body.name,body.password)?send({ok:true}):send({},422)
  }
  if(path==='/api/sync'){await sync();return send({ok:true})}
  if(path==='/api/eval/conversations'){
  const {awb,tms_api_key}=body
  if(!awb||!tms_api_key)return send({},400)
- const {events}=await page(tms_api_key,1,awb)
+ const {events}=await page(tms_api_key,1,awb,true)
  const event=events.find(e=>e.awb===awb)
  if(!event)return send({},404)
  const s=start(event,tms_api_key,true)
@@ -246,19 +260,22 @@ http.createServer(async(req,res)=>{
  const s=load(id)
  if(!s||s.evalMode!==evaluation)return send({},404)
  const staff=channel==='ops'
- if(staff&&body.action)return await resolveCase(s,body)?send(s):send({},422)
+ if(staff&&body.action){log(s,'Operator · '+user.name);return await resolveCase(s,body)?send(s):send({},422)}
  if(staff&&body.takeover&&s.status==='active'){
  s.status='human'
- log(s,'Human takeover')
+ log(s,'Human takeover · '+user.name)
  save(s)
  return send(s)
  }
  if(typeof body.text!=='string'||!body.text.trim())return send({},400)
  const count=s.history.length
+ if(staff)log(s,'Operator · '+user.name)
  await respond(s,body.text.trim(),evaluation?unseal(s.credential):key,staff)
  if(evaluation)return send({messages:s.history.slice(count).filter(m=>m.role==='agent').map(({text})=>({text}))})
  return send(staff?s:{id,status:s.status,history:s.history,event:{brand:s.event.brand,awb:s.event.awb}})
  })
  }catch{send({error:'Request could not be completed'},503)}
 }).listen(Number(PORT),()=>console.log('Listening on '+PORT))
+
+
 

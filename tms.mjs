@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
 
-const base = 'https://d2fx6o52qv8n2b.cloudfront.net'
+const sandbox = 'https://d2fx6o52qv8n2b.cloudfront.net'
 const windows = new Map()
 
 async function reserve(key) {
@@ -28,7 +28,8 @@ function retryDelay(header) {
   return Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now() || 0
 }
 
-export async function request(key, path, body, idempotencyKey) {
+export async function request(key, path, body, idempotencyKey, evaluation=false) {
+  const base = evaluation ? sandbox : (process.env.TMS_BASE_URL || sandbox).replace(/\/$/, "")
   const write = body !== undefined
   if (write && !idempotencyKey) throw new Error('Missing TMS idempotency key')
   const headers = { Authorization: 'Bearer ' + key }
@@ -68,10 +69,11 @@ export async function request(key, path, body, idempotencyKey) {
   throw Object.assign(new Error('TMS unavailable after retries'), { status: 503 })
 }
 
-export async function page(key, num = 1, awb) {
+export async function page(key, num = 1, awb, evaluation=false) {
   const query = new URLSearchParams({ status: 'open', page: num, per_page: 50 })
   if (awb) query.set('awb', awb)
-  const result = await request(key, '/v1/ndr?' + query)
+  const result = await request(key, '/v1/ndr?' + query,undefined,undefined,evaluation)
   if (!Array.isArray(result.data)) throw new Error('Invalid TMS feed')
   return { events: result.data, next: result.next_page }
 }
+
