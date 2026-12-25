@@ -84,7 +84,7 @@ it('protects the confirmation boundary, handles STOP and suspends automation dur
   expect(evidence.rows).toEqual([{status:'verified'},{status:'verified'}])
   await service.sync()
   await createUser(pool,service.tenant,'admin','test-password-123','admin')
-  const login=await app.inject({method:'POST',url:'/api/login',payload:{name:'admin',password:'test-password-123'}})
+  const login=await app.inject({method:'POST',url:'/api/login/admin',payload:{name:'admin',password:'test-password-123'}})
   const cookie='desk='+login.cookies[0].value
   const queue=(await app.inject({url:'/api/ops',headers:{cookie}})).json()
   const ops=queue.items[0].id

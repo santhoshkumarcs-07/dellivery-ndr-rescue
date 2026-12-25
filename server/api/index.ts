@@ -60,14 +60,16 @@ export async function registerApi(app:FastifyInstance,service:Service){
   await pool.query('SELECT 1')
   return {ok:true}
  })
- app.post('/api/login',async(req,res)=>{
+ for(const role of ['admin','operator'] as const){
+ app.post('/api/login/'+role,async(req,res)=>{
   const {name,password}=LoginSchema.parse(req.body)
   if(name.length>50||password.length>256)return fail(400)
-  const result=await login(pool,tenant,name,password)
+  const result=await login(pool,tenant,name,password,role)
   if(!result)return fail(401)
   res.setCookie('desk',result.token,{httpOnly:true,path:'/',sameSite:'strict',secure:process.env.COOKIE_SECURE==='true',maxAge:28800})
   return result.user
  })
+ }
  app.get('/api/me',req=>staff(req))
  app.post('/api/logout',async(req,res)=>{
   empty.parse(req.body??{})

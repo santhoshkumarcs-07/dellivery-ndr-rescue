@@ -19,12 +19,12 @@ export async function createUser(pool:Pool,tenant:string,name:string,password:st
   [name,tenant,salt+':'+digest.toString('hex'),role,approved])
  return result.rowCount===1
 }
-export async function login(pool:Pool,tenant:string,name:string,password:string){
+export async function login(pool:Pool,tenant:string,name:string,password:string,role?:z.infer<typeof User>["role"]){
  const {rows}=await pool.query('SELECT username AS name,role,password_hash FROM staff WHERE tenant=$1 AND username=$2 AND approved',[tenant,name])
  const user=rows[0]
  const [salt,stored]=(user?.password_hash??'missing').split(':')
  const digest=await derive(password,salt,64) as Buffer
- if(!stored||!/^([a-f0-9]{128})$/.test(stored)||!timingSafeEqual(digest,Buffer.from(stored,'hex')))return
+ if((role&&user?.role!==role)||!stored||!/^([a-f0-9]{128})$/.test(stored)||!timingSafeEqual(digest,Buffer.from(stored,'hex')))return
  const token=randomBytes(32).toString('hex')
  await pool.query("INSERT INTO sessions(token_hash,username,expires_at) VALUES($1,$2,now()+interval '8 hours')",[hash(token),name])
  return {token,user:User.parse(user)}

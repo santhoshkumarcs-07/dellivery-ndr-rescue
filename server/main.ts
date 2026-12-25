@@ -51,6 +51,8 @@ app.get('/assets/:file',async(req,res)=>{
  return res.sendFile('assets/'+file)
 })
 app.get('/',async(_,res)=>res.sendFile('index.html'))
+app.get('/admin/login',async(_,res)=>res.sendFile('index.html'))
+app.get('/operator/login',async(_,res)=>res.sendFile('index.html'))
 app.get('/chat/:token',async(_,res)=>res.sendFile('index.html'))
 const run=()=>service.tick().catch(()=>console.error('Worker failed'))
 const sync=()=>service.sync().catch(()=>console.error('Sync failed'))

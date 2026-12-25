@@ -8,6 +8,7 @@ import './style.css'
 import {BrandSettings} from './brands'
 
 function Account({done,staff=false}:{done:()=>void;staff?:boolean}){
+ const admin=location.pathname==='/admin/login'
  const [create,setCreate]=useState(false)
  const [notice,setNotice]=useState('')
  const [error,setError]=useState('')
@@ -25,19 +26,20 @@ function Account({done,staff=false}:{done:()=>void;staff?:boolean}){
     return
    }
    if(staff)await request('/api/users',okSchema,body)
-   else await request('/api/login',userSchema,body)
+   else await request('/api/login/'+(admin?'admin':'operator'),userSchema,body)
    done()
   }catch{setError(create?'Check your username and password or choose another username.':staff?'Check the username and password.':'Sign-in failed. Check your credentials.')}
   finally{setBusy(false)}
  }
  return <form onSubmit={submit} className="account" key={String(create)}>
-  <b>◆ Dellivery</b><h1>{create?'Create account':staff?'Add staff':'Rescue desk'}</h1>
+  <b>◆ Dellivery</b><h1>{create?'Create account':staff?'Add staff':admin?'Admin sign in':'Operator sign in'}</h1>
   <label>Username<input required name="name" autoComplete="username"/></label>
   <label>Password<input required name="password" type="password" minLength={staff||create?12:1} autoComplete={staff||create?'new-password':'current-password'}/></label>
   {create&&<><small>Use 2–50 letters, numbers, dots, hyphens or underscores for your username. Choose a password with at least 12 characters.</small>
    <label>Confirm password<input required type="password" name="confirm" autoComplete="new-password"/></label></>}
   <button disabled={busy} className="primary">{staff||create?'Create account':'Sign in'}</button>
-  {!staff&&<button type="button" disabled={busy} onClick={()=>{setCreate(!create);setError('');setNotice('')}}>{create?'Back to sign in':'Create account'}</button>}
+  {!staff&&!admin&&<button type="button" disabled={busy} onClick={()=>{setCreate(!create);setError('');setNotice('')}}>{create?'Back to sign in':'Create account'}</button>}
+  {!staff&&!create&&<a href={admin?'/operator/login':'/admin/login'}>{admin?'Operator sign in':'Admin sign in'}</a>}
   {notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert">{error}</p>}
  </form>
@@ -93,7 +95,8 @@ function Desk({user}:{user:User}){
    <section className="heading"><h1>Rescue overview</h1>
     {user.role==='admin'&&<div className='actions'><button onClick={()=>setSettings(true)}>Brand settings</button><button onClick={()=>setStaff(true)}>Add staff</button></div>}
    </section>
-   {notice&&<p role="status">{notice}</p>}
+
+  {notice&&<p role="status">{notice}</p>}
    {error&&<button onClick={reload}>Unable to refresh. Retry</button>}
    {!data&&!error&&<p>Loading shipments…</p>}
    {data&&<Overview metrics={data.metrics}/>}
@@ -129,7 +132,11 @@ function Desk({user}:{user:User}){
 
 function Staff(){
  const {data,error,reload}=useResource('/api/me',userSchema)
- if(data)return <Desk user={data}/>
+ if(data){
+  const path=data.role==='admin'?'/admin/login':'/operator/login'
+  if(location.pathname!==path)history.replaceState(null,'',path)
+  return <Desk user={data}/>
+ }
  if(error)return <div className="login"><Account done={reload}/></div>
  return <p>Checking session…</p>
 }
