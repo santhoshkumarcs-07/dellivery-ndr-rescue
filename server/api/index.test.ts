@@ -38,6 +38,12 @@ it('isolates evaluation and staff access, waits for a reply and gates takeover',
   const login=await post('/api/login',{name:'admin',password:'test-password-123'})
   expect(login.statusCode).toBe(200)
   const cookie=login.cookies[0].name+'='+login.cookies[0].value
+  const credentials={name:'new-user',password:'long-password-123'}
+  expect((await post('/api/register',credentials)).statusCode).toBe(200)
+  expect((await post('/api/login',credentials)).statusCode).toBe(401)
+  expect((await post('/api/registrations',{name:credentials.name,approve:true})).statusCode).toBe(401)
+  expect((await post('/api/registrations',{name:credentials.name,approve:true},cookie)).statusCode).toBe(200)
+  expect((await post('/api/login',credentials)).json()).toEqual({role:'operator',name:credentials.name})
   const path='/api/eval/conversations'
   expect((await post(path,{awb:'a',tms_api_key:'test'})).json()).toEqual({conversation_id:evalId,messages:[{text:'Hello'}]})
   expect((await post(path+'/'+id+'/messages',{text:'yes'})).statusCode).toBe(404)

@@ -75,6 +75,24 @@ export async function registerApi(app:FastifyInstance,service:Service){
   res.clearCookie('desk',{path:'/'})
   return {ok:true}
  })
+ app.post('/api/register',async req=>{
+  const {name,password}=NewUser.parse(req.body)
+  if(!await createUser(pool,tenant,name,password,'operator',false))return fail(409)
+  return {ok:true}
+ })
+ app.get('/api/registrations',async req=>{
+  await staff(req,true)
+  const {rows}=await pool.query("SELECT username FROM staff WHERE tenant=$1 AND NOT approved ORDER BY username",[tenant])
+  return rows.map(row=>row.username)
+ })
+ app.post('/api/registrations',async req=>{
+  await staff(req,true)
+  const {name,approve}=NewUser.pick({name:true}).extend({approve:z.boolean()}).parse(req.body)
+  const sql=approve?'UPDATE staff SET approved=true':'DELETE FROM staff'
+  const result=await pool.query(sql+" WHERE tenant=$1 AND username=$2 AND NOT approved AND role='operator'",[tenant,name])
+  if(!result.rowCount)return fail(404)
+  return {ok:true}
+ })
  app.post('/api/users',async req=>{
   await staff(req,true)
   const {name,password}=NewUser.parse(req.body)

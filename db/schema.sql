@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS staff (
   role text NOT NULL CHECK (role IN ('admin','operator')),
   tenant text NOT NULL
 );
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS approved boolean NOT NULL DEFAULT true;
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   username text NOT NULL REFERENCES staff,

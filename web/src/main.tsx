@@ -1,3 +1,4 @@
+import {z} from 'zod'
 import React,{useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {labels,okSchema,queueSchema,queueUrl,readable,request,timestamp,userSchema,type Metrics,type User} from './api'
@@ -7,6 +8,8 @@ import './style.css'
 import {BrandSettings} from './brands'
 
 function Account({done,staff=false}:{done:()=>void;staff?:boolean}){
+ const [create,setCreate]=useState(false)
+ const [notice,setNotice]=useState('')
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  async function submit(event:React.FormEvent<HTMLFormElement>){
@@ -14,17 +17,28 @@ function Account({done,staff=false}:{done:()=>void;staff?:boolean}){
   setBusy(true)
   try{
    const body=Object.fromEntries(new FormData(event.currentTarget))
+   if(create){
+    if(body.password!==body.confirm){setError('Passwords must match.');return}
+    await request('/api/register',okSchema,{name:body.name,password:body.password})
+    setCreate(false)
+    setNotice('Account requested. Sign in after an administrator approves it.')
+    return
+   }
    if(staff)await request('/api/users',okSchema,body)
    else await request('/api/login',userSchema,body)
    done()
-  }catch{setError(staff?'Check the username and password.':'Sign-in failed. Check your credentials.')}
+  }catch{setError(create?'Check your username and password or choose another username.':staff?'Check the username and password.':'Sign-in failed. Check your credentials.')}
   finally{setBusy(false)}
  }
- return <form onSubmit={submit} className="account">
-  <b>◆ Dellivery</b><h1>{staff?'Add staff':'Rescue desk'}</h1>
+ return <form onSubmit={submit} className="account" key={String(create)}>
+  <b>◆ Dellivery</b><h1>{create?'Create account':staff?'Add staff':'Rescue desk'}</h1>
   <label>Username<input required name="name" autoComplete="username"/></label>
-  <label>Password<input required name="password" type="password" minLength={staff?12:1} autoComplete={staff?'new-password':'current-password'}/></label>
-  <button disabled={busy} className="primary">{staff?'Create account':'Sign in'}</button>
+  <label>Password<input required name="password" type="password" minLength={staff||create?12:1} autoComplete={staff||create?'new-password':'current-password'}/></label>
+  {create&&<><small>Use 2–50 letters, numbers, dots, hyphens or underscores for your username. Choose a password with at least 12 characters.</small>
+   <label>Confirm password<input required type="password" name="confirm" autoComplete="new-password"/></label></>}
+  <button disabled={busy} className="primary">{staff||create?'Create account':'Sign in'}</button>
+  {!staff&&<button type="button" disabled={busy} onClick={()=>{setCreate(!create);setError('');setNotice('')}}>{create?'Back to sign in':'Create account'}</button>}
+  {notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert">{error}</p>}
  </form>
 }
@@ -43,6 +57,20 @@ function Overview({metrics:m}:{metrics:Metrics}){
  </>
 }
 
+function Requests(){
+ const {data,error,reload}=useResource('/api/registrations',z.array(z.string()),true)
+ const [notice,setNotice]=useState('')
+ async function review(name:string,approve:boolean){
+  try{await request('/api/registrations',okSchema,{name,approve});reload()}
+  catch{setNotice('Unable to update request. Try again.')}
+ }
+ return <article><h2>Pending accounts</h2>
+ {error&&<button onClick={reload}>Retry</button>}
+ {notice&&<p role="alert">{notice}</p>}
+ {data?.length===0&&<p>No pending requests.</p>}
+ {data?.map(name=><section className="heading" key={name}><b>{name}</b><button onClick={()=>review(name,true)}>Approve</button><button onClick={()=>review(name,false)}>Decline</button></section>)}
+ </article>
+}
 function Desk({user}:{user:User}){
  const [filters,setFilters]=useState({search:'',status:'',brand:'',reason:''})
  const [pages,setPages]=useState([''])
@@ -95,7 +123,7 @@ function Desk({user}:{user:User}){
   </main>
   {selected&&<Conversation id={selected} close={()=>{setSelected('');reload()}}/>}
   {settings&&<BrandSettings close={()=>setSettings(false)}/>}
-  {staff&&<dialog open><button onClick={()=>setStaff(false)}>Close</button><Account staff done={()=>{setStaff(false);setNotice('Staff account created.')}}/></dialog>}
+  {staff&&<dialog open><Requests/><button onClick={()=>setStaff(false)}>Close</button><Account staff done={()=>{setStaff(false);setNotice('Staff account created.')}}/></dialog>}
  </>
 }
 
