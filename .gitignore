@@ -5,3 +5,5 @@ tms.html
 node_modules/
 tms-docs.txt
 admin-login.txt
+dist/
+coverage/
