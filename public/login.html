@@ -1,27 +1,9 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dellivery | Staff sign in</title>
-<style>
-body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(125deg,#14264b 45%,#eef2fa 45%);font:15px system-ui;color:#16254a}
-form{background:white;width:min(350px,80vw);padding:42px;border-radius:22px;box-shadow:0 22px 80px #101e4526}
-b{color:#434bdc;font-size:20px}h1{letter-spacing:-1px;margin:30px 0}
-input,button{display:block;width:100%;box-sizing:border-box;padding:14px;font:inherit;border-radius:9px;margin:8px 0 20px;border:1px solid #cad3e4}
-button{background:#434bdc;color:white;border:none;cursor:pointer;font-weight:600}p{color:#ac2547}
-</style>
+<link rel="stylesheet" href="/login.css">
 <form><b>◆ Dellivery</b><h1>Rescue desk</h1>
 <label>Username<input name="name" autocomplete="username" required autofocus></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button><p role="alert"></p></form>
-<script>
-document.querySelector('form').onsubmit=async e=>{
- e.preventDefault()
- const button=e.submitter
- button.disabled=true
- try{
- const response=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))})
- if(response.ok)return location.replace('/')
- document.querySelector('p').textContent='Check your username and password.'
- }catch{document.querySelector('p').textContent='Connection failed. Try again.'}
- finally{button.disabled=false}
-}
-</script></html>
+<script src="/login.js"></script></html>

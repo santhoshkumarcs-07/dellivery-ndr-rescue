@@ -1,0 +1,5 @@
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(125deg,#14264b 45%,#eef2fa 45%);font:15px system-ui;color:#16254a}
+form{background:white;width:min(350px,80vw);padding:42px;border-radius:22px;box-shadow:0 22px 80px #101e4526}
+b{color:#434bdc;font-size:20px}h1{letter-spacing:-1px;margin:30px 0}
+input,button{display:block;width:100%;box-sizing:border-box;padding:14px;font:inherit;border-radius:9px;margin:8px 0 20px;border:1px solid #cad3e4}
+button{background:#434bdc;color:white;border:none;cursor:pointer;font-weight:600}p{color:#ac2547}
