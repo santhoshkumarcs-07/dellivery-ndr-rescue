@@ -28,17 +28,17 @@ ENABLE_EVAL_HOOKS=false
 
 Generate each secret separately with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Keep DATA_SECRET stable for the lifetime of the database. The first startup creates the admin account. Subsequent starts preserve its original password.
 
-Run `npm run demo` and sign in as admin at http://localhost:3001. The demo binds to loopback, uses an offline classifier and persists embedded PostgreSQL in .local-pg. It performs real sandbox writes. The initial import can take several minutes under the per-key rate limit. Use Add staff to create additional operator accounts.
+Run `npm run demo` and sign in as admin at http://localhost:3001. The demo binds to loopback, uses OpenRouter when OPENROUTER_API_KEY is configured and otherwise uses an offline classifier and persists embedded PostgreSQL in .local-pg. It performs real sandbox writes. The initial import can take several minutes under the per-key rate limit. Use Add staff to create additional operator accounts.
 
 ## Deploy
 
-Use a continuously running Node 24 service with a persistent PostgreSQL database. Copy .env.example into the host secret manager and provide TMS_API_KEY, DATA_SECRET, DATABASE_URL, ADMIN_PASSWORD and LLM_API_KEY. The database user needs permission to apply db/schema.sql at startup. Set PUBLIC_URL to the exact HTTPS origin, COOKIE_SECURE=true and LOCAL_DEMO=false. Confirm that the configured LLM_MODEL is available to the Anthropic account. Remove ADMIN_PASSWORD from deployment settings after successful bootstrap.
+Use a continuously running Node 24 service with a persistent PostgreSQL database. Copy .env.example into the host secret manager and provide TMS_API_KEY, DATA_SECRET, DATABASE_URL, ADMIN_PASSWORD and OPENROUTER_API_KEY. The database user needs permission to apply db/schema.sql at startup. Set PUBLIC_URL to the exact HTTPS origin, COOKIE_SECURE=true and LOCAL_DEMO=false. Confirm that the configured LLM_MODEL is available to the OpenRouter account. Remove ADMIN_PASSWORD from deployment settings after successful bootstrap.
 
 Run `npm ci --include=dev`, `npm run build` and `npm start`, or build the container with `docker build -t dellivery-rescue .`. The runtime uses tsx from dev dependencies. Provide the environment through the hosting platform and route HTTPS to the configured PORT. Keep one replica running for polling and timers. Verify `GET /health` returns `{"ok":true}` and confirm the dashboard imports shipments. The health route checks database connectivity.
 
 For webhook delivery, generate a random WEBHOOK_TOKEN and register the private HTTPS endpoint /api/webhooks/{token} with the sandbox via POST /v1/webhooks. Polling remains active. Redact request bodies and private paths from reverse-proxy logs. Keep chat links confidential. The classifier receives an allowlisted vocabulary with unknown words masked. Names that overlap allowed words may escape recognition. Address collection runs locally.
 
-REMINDER_SECONDS defaults to 900. Handoff follows at twice that delay. Set INPUT_INR_PER_MILLION and OUTPUT_INR_PER_MILLION to the provider's actual INR rates for model cost reporting.
+REMINDER_SECONDS defaults to 900. Handoff follows at twice that delay. The classifier uses only openrouter/free with zero price caps. Free inference is recorded at ₹0. Provider errors route to human review.
 
 ## Evaluation
 

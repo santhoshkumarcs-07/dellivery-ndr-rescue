@@ -152,9 +152,7 @@ export function createService(pool:Pool,secret:string,apiKey:string,classifier:C
   if(!safe||safe==='[REDACTED]')return local('unknown')
   if(/\b(?:idiot|useless|worst|hell|pagal|bekaar)\b|बेकार|परेशान/.test(safe))return local('abuse')
   const {result,inputTokens,outputTokens}=await classifier.classify(safe,c.locale)
-  const rates=[process.env.INPUT_INR_PER_MILLION,process.env.OUTPUT_INR_PER_MILLION]
-  const cost=rates.every(x=>x&&Number.isFinite(Number(x)))?(inputTokens*Number(rates[0])+outputTokens*Number(rates[1]))/1e6:null
-  await db.query('INSERT INTO usage(conversation_id,model,input_tokens,output_tokens,cost_inr) VALUES($1,$2,$3,$4,$5)',[id,process.env.LLM_MODEL??'claude-haiku-5-5',inputTokens,outputTokens,cost])
+  await db.query('INSERT INTO usage(conversation_id,model,input_tokens,output_tokens,cost_inr) VALUES($1,$2,$3,$4,$5)',[id,process.env.LOCAL_DEMO==='true'&&!process.env.OPENROUTER_API_KEY?'offline':'openrouter/free',inputTokens,outputTokens,0])
   if(result.datePhrase&&!text.toLowerCase().includes(result.datePhrase.toLowerCase()))return local('unknown')
   if(result.intent==='confirm')return local('unknown')
   if(result.slot && !({morning:/morning|subah|सुबह|காலை|kaalai/i,afternoon:/afternoon|dopahar|दोपहर|மதியம்/i,evening:/evening|shaam|sham|शाम|மாலை|maalai/i})[result.slot].test(text))return local('unknown')

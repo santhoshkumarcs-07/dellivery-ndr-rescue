@@ -40,7 +40,7 @@ async function database(){
  }
  return {connect,query,end:()=>db.close()} as unknown as Pool
 }
-const classifier=local?offline:createClassifier()
+const classifier=local&&!process.env.OPENROUTER_API_KEY?offline:createClassifier()
 const pool=await database()
 const service=createService(pool,config.DATA_SECRET,config.TMS_API_KEY,classifier)
 if(config.ADMIN_PASSWORD)await createUser(pool,service.tenant,'admin',config.ADMIN_PASSWORD,'admin')
