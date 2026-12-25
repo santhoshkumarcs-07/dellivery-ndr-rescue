@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dellivery · Rescue desk</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#192638;font:14px/1.5 system-ui,sans-serif}
+header,section,form,.row,.tools{display:flex;align-items:center;gap:12px}
+header{background:#122437;color:white;padding:15px 5%;font-size:17px}
+.logo{background:#53e0b2;color:#122437;padding:4px 10px;border-radius:9px;font-weight:900}
+header span:last-child{margin-left:auto;color:#b7c9da;font-size:13px}
+main{max-width:1350px;margin:auto;padding:28px 4%}
+h1{font-size:27px;letter-spacing:-1px;margin:0}
+h2{font-size:17px;margin:0}
+section{justify-content:space-between;flex-wrap:wrap}
+button,input,select{font:inherit;border-radius:9px;padding:10px 14px;border:1px solid #d7e0ea;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.95)}
+button:disabled{opacity:.5;cursor:wait}
+.primary{background:#08795f;border-color:#08795f;color:white}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+.card,article{background:white;border:1px solid #e0e7ef;border-radius:15px}
+.card{padding:18px;color:#56677b}
+.card strong{display:block;font-size:27px;color:#13283a;margin-top:5px}
+.card:nth-child(3) strong{color:#08795f}
+.tools{padding:16px;flex-wrap:wrap}
+input{flex:1;min-width:0}
+.tools input{min-width:190px}
+.row{width:100%;border:0;border-top:1px solid #ecf0f5;border-radius:0;text-align:left;padding:16px 20px;display:grid;grid-template-columns:1.3fr 1fr 1.4fr 1fr 90px 15px;font-weight:500}
+.row small{display:block;color:#62738a;font-weight:400}
+.labels{font-size:12px;color:#586a7f;background:#f8fafc;font-weight:600}
+.tag{border-radius:20px;background:#eaf1fe;color:#305d9d;padding:4px 10px;font-size:12px;justify-self:start;text-transform:capitalize}
+.rescued{background:#d9f7eb;color:#066447}
+.human{background:#fff0d7;color:#855800}
+.rto,.error,.stopped{background:#fce5e6;color:#a52b37}
+dialog{width:min(610px,96%);padding:0;border:0;border-radius:16px;color:inherit}
+dialog::backdrop{background:#13263d66}
+#detail,form,.tabs{padding:14px 18px}
+#detail{background:#fff}
+#thread{height:45vh;overflow:auto;background:#eff3f7;padding:16px;overflow-wrap:anywhere}
+.bubble{background:white;width:fit-content;max-width:85%;padding:10px 14px;border-radius:13px;margin-bottom:10px;white-space:pre-wrap;box-shadow:0 1px 2px #0001}
+.mine{margin-left:auto;background:#d9f7e8}
+.bubble small{display:block;color:#536b69;font-size:11px;margin-bottom:4px}
+#notice{color:#b43139}
+#summary{color:#5f7284;margin:8px 0}
+a{color:#08795f}
+.customer main,.customer #close,.customer .tabs,.customer #actions,.customer header{display:none}
+.customer dialog{display:flex;flex-direction:column;position:static;height:100dvh;max-height:none;border-radius:0}
+.customer #thread{flex:1;background:#efeae2}
+.customer #detail{background:#075e54;color:white}
+.customer form{background:#f6f6f6}
+@media(max-width:720px){
+#metrics{grid-template-columns:1fr 1fr;gap:8px}
+.card{padding:12px;font-size:12px}
+.row{grid-template-columns:1fr auto;padding:12px;font-size:13px}
+.labels,.arrow{display:none}
+.row .tag{grid-row:1;grid-column:2;justify-self:end}
+.row span:nth-child(3){grid-column:1/-1}
+h1{font-size:22px}
+}
+</style>
+<header><b class="logo">D</b><b>Dellivery</b><span>Last-mile operations</span></header>
+<main>
+<section><h1>Rescue desk</h1><button id="sync" class="primary">↻ Sync TMS</button></section>
+<div id="metrics"></div>
+<article>
+<div class="tools"><input id="search" placeholder="Search AWB, brand or city" aria-label="Search shipments">
+<select id="filter" aria-label="Status"><option value="">All statuses</option></select>
+<select id="reason" aria-label="Reason"><option value="">All reasons</option></select></div>
+<div class="row labels"><span>Shipment</span><span>Brand</span><span>Failure reason</span><span>Status</span><span>Opened</span></div>
+<div id="list"></div>
+</article>
+<p id="summary"></p>
+</main>
+<dialog id="panel">
+<div id="detail"><section><h2 id="title"></h2><button id="close" aria-label="Close">✕</button></section><div id="info"></div></div>
+<div class="tabs"><button id="chat">Conversation</button> <button id="timeline">Timeline</button></div>
+<div id="thread"></div>
+<section id="actions" class="tools"><a id="link" target="_blank" rel="noopener">Open customer chat ↗</a><button id="take" class="primary">Take over</button></section>
+<form id="composer"><input id="message" required maxlength="2000" placeholder="Type a message" aria-label="Message" autocomplete="off"><button class="primary">Send</button></form>
+<div id="notice" role="status"></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id)
+const customer=location.pathname.startsWith('/chat/')
+const api=customer?'/api'+location.pathname:'/api/ops'
+const clean=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+const label=value=>String(value??'').replaceAll('_',' ').toLowerCase()
+const time=ms=>new Date(ms).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})
+let rows=[],selected='',showTimeline=false,busy=false
+if(customer){document.body.classList.add('customer');$('panel').show()}
+for(const status of ['active','human','rescued','rto','closed','stopped','error']) $('filter').add(new Option(status,status))
+function renderList(){
+ const query=$('search').value.toLowerCase()
+ const matches=rows.filter(({event:e,status})=>
+  (!$('filter').value||status===$('filter').value)&&(!$('reason').value||e.reason_code===$('reason').value)&&
+  [e.awb,e.brand,e.address?.city].join(' ').toLowerCase().includes(query))
+ $('list').innerHTML=matches.map(({event:e,status,id,created})=>`<button class="row" data-id="${clean(id)}">
+ <span><b>${clean(e.awb)}</b><small>${clean(e.address?.city)}</small></span><span>${clean(e.brand)}</span>
+ <span>${clean(label(e.reason_code))}</span><span class="tag ${clean(status)}">${clean(status)}</span><span>${time(created)}</span><span class="arrow">›</span></button>`).join('')||'<p style="padding:16px">No matching shipments</p>'
+ $('summary').textContent=matches.length+' of '+rows.length+' shipments'
+}
+function dashboard(){
+ const contacted=rows.filter(r=>r.history.length).length
+ const done=rows.filter(r=>r.resolved)
+ const rescued=rows.filter(r=>r.status==='rescued').length
+ const minutes=done.map(r=>(r.resolved-r.created)/60000).sort((a,b)=>a-b)
+ const median=minutes.length?((minutes[Math.floor(minutes.length/2)]+minutes[Math.floor((minutes.length-1)/2)])/2).toFixed(1)+' min':'—'
+ $('metrics').innerHTML=[['Contacted',contacted],['Resolved',done.length],['Rescued / contacted',contacted?(100*rescued/contacted).toFixed(1)+'%':'—'],['Median resolution',median]].map(([k,v])=>`<div class="card">${k}<strong>${v}</strong></div>`).join('')
+ for(const reason of new Set(rows.map(r=>r.event.reason_code))) if(![...$('reason').options].some(o=>o.value===reason)) $('reason').add(new Option(label(reason),reason))
+ renderList()
+}
+function detail(){
+ const r=customer?rows[0]:rows.find(x=>x.id===selected)
+ if(!r)return
+ const e=r.event
+ $('title').textContent=customer?'Dellivery · '+e.brand:e.awb+' · '+e.brand
+ $('info').textContent=customer?e.awb+' · '+r.status:[label(e.reason_code),e.courier_remark,r.status,r.action].filter(Boolean).join(' · ')
+ $('link').href=r.link||'/chat/'+encodeURIComponent(r.id)
+ $('take').hidden=r.status!=='active'
+ $('take').textContent='Take over'
+ $('composer').style.display=(r.status==='human'||customer&&r.status==='active')?'flex':'none'
+ $('chat').classList.toggle('primary',!showTimeline)
+ $('timeline').classList.toggle('primary',showTimeline)
+ const thread=$('thread')
+ const content=(showTimeline?r.timeline:r.history).map(({text,role,at})=>{
+ const mine=role&&(role==='customer'||role==='user')===customer
+ return `<div class="bubble ${mine?'mine':''}"><small>${clean(role)} ${time(at)}</small>${clean(text)}</div>`
+ }).join('')
+ if(thread.dataset.content!==content){
+  thread.innerHTML=content
+  thread.dataset.content=content
+  thread.scrollTop=thread.scrollHeight
+ }
+}
+async function refresh(body,path=api){
+ if(busy)return
+ busy=true
+ for(const id of ['sync','take'])$(id).disabled=true
+ $('composer').querySelector('button').disabled=true
+ try{
+  if(body){
+   const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+   if(!response.ok)throw Error()
+   if(body.text)$('message').value=''
+  }
+  const response=await fetch(api,{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  rows=customer?[data]:data
+  if(!customer)dashboard()
+  detail()
+  $('notice').textContent=''
+ }catch{
+  const target=customer||$('panel').open?$('notice'):$('summary')
+  target.textContent=body?'Request failed. Check the conversation before retrying.':'Could not refresh. Check your connection and reload.'
+ }finally{
+  busy=false
+  for(const id of ['sync','take'])$(id).disabled=false
+  $('composer').querySelector('button').disabled=false
+ }
+}
+$('list').onclick=e=>{
+ const row=e.target.closest('[data-id]')
+ if(!row)return
+ selected=row.dataset.id
+ showTimeline=false
+ $('message').value=''
+ detail()
+ $('panel').showModal()
+}
+$('close').onclick=()=>$('panel').close()
+$('chat').onclick=()=>{showTimeline=false;detail()}
+$('timeline').onclick=()=>{showTimeline=true;detail()}
+$('search').oninput=$('reason').onchange=$('filter').onchange=renderList
+$('sync').onclick=()=>refresh({},'/api/sync')
+$('take').onclick=()=>refresh({takeover:true},api+'/'+selected)
+$('composer').onsubmit=e=>{
+ e.preventDefault()
+ const text=$('message').value.trim()
+ if(text)refresh({text},customer?api:api+'/'+selected)
+}
+refresh()
+setInterval(()=>refresh(),4000)
+</script>
+</html>
