@@ -2,7 +2,7 @@
  "compilerOptions":{
   "target":"ES2023","module":"ESNext","moduleResolution":"Bundler",
   "allowImportingTsExtensions":true,"noEmit":true,"strict":true,
-  "skipLibCheck":true,"jsx":"react-jsx","types":["node"],"esModuleInterop":true
+  "skipLibCheck":true,"jsx":"react-jsx","types":["node","vite/client"],"esModuleInterop":true
  },
  "include":["packages","db","server","web","eval","tests"]
 }

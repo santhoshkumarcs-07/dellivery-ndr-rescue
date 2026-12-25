@@ -1,60 +1,51 @@
 # Dellivery NDR Rescue
 
-A WhatsApp-style browser chat and operations console connected to the Dellivery TMS sandbox. The agent uses local multilingual rules. The console links to each customer chat. Share the link privately with the intended recipient. Opening a conversation creates a message in the web chat, with no external WhatsApp delivery.
+A TypeScript service for failed deliveries. Fastify serves the React dashboard, private customer chats and API. A worker polls the sandbox, sends reminders and verifies TMS writes. PostgreSQL stores encrypted customer content, credentials and outbox actions. The chat link must be shared privately with the intended customer.
+
+[Live demo guide](docs/demo.md) · [Discovery](docs/discovery.md) · [Architecture](docs/architecture.md) · [Evaluation](docs/eval-report.md) · [Walkthrough](docs/walkthrough.md)
 
 ## Run locally
 
-Install Node.js 24. From the project directory run
+Install Node.js 24 and npm. From a fresh clone run
 
 ```sh
+npm ci --include=dev
+npm run check
+npm test
+npm run build
 node provision.mjs
-node --env-file=.env accounts.mjs admin
-npm start
 ```
 
-Provisioning creates a sandbox tenant and writes a private .env file. Skip provisioning if you already have one. Visit http://localhost:3000 and sign in with username `admin` and the generated password. Use Add staff to create individual operator accounts. The initial feed sync may take several minutes due to the 30-request-per-minute limit. Open a shipment and use its chat link in a separate browser window. Confirm the proposed action in chat, then inspect the timeline and the shipment in the sandbox.
+The last command creates a sandbox tenant and writes its key to .env. Skip it if .env already contains TMS_API_KEY. Create .env.demo with these settings and replace both placeholders with separate random secrets.
 
-## Deployment
-
-Use one Node 24 process with a persistent writable volume and HTTPS. Set the following environment variables in the host's secret manager.
-
-- `TMS_API_KEY` is the operational TMS key. Set `TMS_BASE_URL` to a compatible service URL. The default and evaluation service is the hackathon sandbox.
-- `OPS_PASSWORD` is a legacy encryption secret used when DATA_SECRET is absent. Set COOKIE_SECURE=true for HTTPS.
-- `DATA_SECRET` is a stable, independent random secret used for stored evaluation credentials.
-- `DB_PATH` points to a persistent SQLite file, for example `/data/rescue.sqlite`.
-- `PORT` defaults to 3000.
-- `POLL_ENABLED=false` disables background feed sync.
-- `EVAL_ENABLED=true` enables the public evaluation endpoints. Enable only for the judging window. Local provisioning enables this flag.
-
-Start with `npm start`. Keep the database, secrets and pilot data private. Disable request body logging at the proxy and protect chat links as bearer credentials.
-
-## Automated evaluation
-
-Send JSON with Content-Type application/json. Use a sandbox key and an open AWB belonging to that tenant.
-
-```http
-POST /api/eval/conversations
-
-{"awb":"<open AWB>","tms_api_key":"<sandbox key>"}
+```dotenv
+LOCAL_DEMO=true
+PORT=3001
+DATA_SECRET=replace_with_random_32_byte_hex_secret
+ADMIN_PASSWORD=replace_with_random_password
+ENABLE_EVAL_HOOKS=false
 ```
 
-The response has the shape `{"conversation_id":"<id>","messages":[{"text":"<opening>"}]}`.
+Generate each secret separately with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Keep DATA_SECRET stable for the lifetime of the database. The first startup creates the admin account. Subsequent starts preserve its original password.
 
-```http
-POST /api/eval/conversations/{id}/messages
+Run `npm run demo` and sign in as admin at http://localhost:3001. The demo binds to loopback, uses an offline classifier and persists embedded PostgreSQL in .local-pg. It performs real sandbox writes. The initial import can take several minutes under the per-key rate limit. Use Add staff to create additional operator accounts.
 
-{"text":"Tomorrow morning"}
-```
+## Deploy
 
-The response has the shape `{"messages":[{"text":"<reply>"}]}`. Submit each turn separately, including confirmation. The server waits for the TMS write before returning a success message. STOP suppresses further replies. Check the result with `GET /v1/shipments/{awb}` using the original sandbox bearer key.
+Use a continuously running Node 24 service with a persistent PostgreSQL database. Copy .env.example into the host secret manager and provide TMS_API_KEY, DATA_SECRET, DATABASE_URL, ADMIN_PASSWORD and LLM_API_KEY. The database user needs permission to apply db/schema.sql at startup. Set PUBLIC_URL to the exact HTTPS origin, COOKIE_SECURE=true and LOCAL_DEMO=false. Confirm that the configured LLM_MODEL is available to the Anthropic account. Remove ADMIN_PASSWORD from deployment settings after successful bootstrap.
 
-Run `node eval.mjs /path/to/sample_conversations.jsonl` against the separately supplied pilot pack. The harness reports action and structured matches by language and outcome. It uses a local pincode stub, models silence and STOP, and uses text patterns for conversational outcomes. Relative dates follow the current IST calendar and Sunday restrictions. Run `npm test` for Node tests.
+Run `npm ci --include=dev`, `npm run build` and `npm start`, or build the container with `docker build -t dellivery-rescue .`. The runtime uses tsx from dev dependencies. Provide the environment through the hosting platform and route HTTPS to the configured PORT. Keep one replica running for polling and timers. Verify `GET /health` returns `{"ok":true}` and confirm the dashboard imports shipments. The health route checks database connectivity.
 
-See [discovery](docs/discovery.md) and [walkthrough](docs/walkthrough.md).
+For webhook delivery, generate a random WEBHOOK_TOKEN and register the private HTTPS endpoint /api/webhooks/{token} with the sandbox via POST /v1/webhooks. Polling remains active. Redact request bodies and private paths from reverse-proxy logs. Keep chat links confidential. The classifier receives an allowlisted vocabulary with unknown words masked. Names that overlap allowed words may escape recognition. Address collection runs locally.
 
+REMINDER_SECONDS defaults to 900. Handoff follows at twice that delay. Set INPUT_INR_PER_MILLION and OUTPUT_INR_PER_MILLION to the provider's actual INR rates for model cost reporting.
 
-## Container deployment
+## Evaluation
 
-Build with docker build -t rescue . and mount a persistent writable volume at /data. Provide the secrets listed above via the host environment. Run node accounts.mjs admin once with the same volume before starting the service. The image expects HTTPS at the reverse proxy. For a localhost-only container set COOKIE_SECURE=false.
+Set ENABLE_EVAL_HOOKS=true only during judging. Send JSON with Content-Type application/json. Use a sandbox key and an open shipment owned by that tenant.
 
-See the [live demonstration](docs/demo.md) and [walkthrough](docs/walkthrough.md).
+- POST /api/eval/conversations accepts `{"awb":"<awb>","tms_api_key":"<key>"}` and returns `{"conversation_id":"<id>","messages":[{"text":"..."}]}`.
+- POST /api/eval/conversations/{id}/messages accepts `{"text":"..."}` and returns `{"messages":[{"text":"..."}]}`. Confirm a proposed action in a separate turn and verify the resulting shipment with GET /v1/shipments/{awb}.
+
+Run `node --import tsx eval/run.ts pilot/sample_conversations.jsonl` with the private pilot pack to regenerate docs/eval-report.md. The harness uses the offline classifier and simulated pincode verification. Keep the pack and credentials out of version control.
+[Verification checklist](docs/checklist.md)

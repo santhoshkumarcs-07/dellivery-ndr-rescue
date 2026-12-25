@@ -53,7 +53,7 @@ export const PincodeSchema = z.object({ pincode: z.string(), valid: z.boolean(),
 export const ClassificationSchema = z.strictObject({
   locale: LocaleSchema,
   intent: z.enum(['schedule', 'address', 'prepaid', 'return', 'not_ordered', 'confirm',
-    'reject', 'correct', 'abuse', 'off_topic', 'unknown']),
+    'reject', 'correct', 'abuse', 'off_topic', 'policy', 'unknown']),
   datePhrase: text.optional(), slot: SlotSchema.optional()
 })
 export const ContextSchema = z.strictObject({

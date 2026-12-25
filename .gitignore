@@ -7,3 +7,4 @@ tms-docs.txt
 admin-login.txt
 dist/
 coverage/
+.local-pg/
