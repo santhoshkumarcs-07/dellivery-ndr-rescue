@@ -62,7 +62,7 @@ h1{font-size:22px}
 </style>
 <header><b class="logo">D</b><b>Dellivery</b><span>Last-mile operations</span></header>
 <main>
-<section><h1>Rescue desk</h1><button id="sync" class="primary">↻ Sync TMS</button></section>
+<section><h1>Rescue desk</h1><button id="newCase">New sandbox case</button><button id="sync" class="primary">↻ Sync TMS</button></section>
 <div id="metrics"></div>
 <article>
 <div class="tools"><input id="search" placeholder="Search AWB, brand or city" aria-label="Search shipments">
@@ -77,11 +77,11 @@ h1{font-size:22px}
 <div id="detail"><section><h2 id="title"></h2><button id="close" aria-label="Close">✕</button></section><div id="info"></div></div>
 <div class="tabs"><button id="chat">Conversation</button> <button id="timeline">Timeline</button></div>
 <div id="thread"></div>
-<section id="actions" class="tools"><a id="link" target="_blank" rel="noopener">Open customer chat ↗</a><button id="take" class="primary">Take over</button></section>
+<section id="actions" class="tools"><a id="link" target="_blank" rel="noopener">Open customer chat ↗</a><button id="resolve" hidden>Resolve shipment</button><button id="take" class="primary">Take over</button></section>
 <form id="composer"><input id="message" required maxlength="2000" placeholder="Type a message" aria-label="Message" autocomplete="off"><button class="primary">Send</button></form>
 <div id="notice" role="status"></div>
 </dialog>
-<script>
+<dialog id="editor"><form id="edit" style="display:grid;gap:14px"><section><h2 id="heading"></h2><button type="button" id="cancel">Close</button></section><div id="fields" style="display:grid;gap:10px"></div><div id="feedback" role="status"></div><button class="primary">Submit</button></form></dialog><script>
 const $=id=>document.getElementById(id)
 const customer=location.pathname.startsWith('/chat/')
 const api=customer?'/api'+location.pathname:'/api/ops'
@@ -182,6 +182,48 @@ $('composer').onsubmit=e=>{
  if(text)refresh({text},customer?api:api+'/'+selected)
 }
 refresh()
+const options=(name,values)=>'<select aria-label="'+name+'" name="'+name+'">'+values.map(v=>'<option value="'+v+'">'+label(v)+'</option>').join('')+'</select>'
+const field=(name,type='text')=>'<input required name="'+name+'" type="'+type+'" aria-label="'+name+'" placeholder="'+name+'">'
+function edit(title,fields){
+ $('heading').textContent=title
+ $('fields').innerHTML=fields
+ $('feedback').textContent=''
+ $('editor').showModal()
+}
+$('cancel').onclick=()=>$('editor').close()
+$('newCase').onclick=()=>edit('Create sandbox NDR',field('customer_name')+options('reason_code',['CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','CUSTOMER_REFUSED','COD_NOT_READY'])+options('language',['en','hi','hinglish','ta']))
+$('resolve').onclick=()=>{
+ edit('Resolve '+rows.find(r=>r.id===selected).event.awb,options('action',['reattempt','address','payment-mode','rto'])+'<div id="params" style="display:grid;gap:10px"></div><label><input required type="checkbox" name="confirmed"> Customer confirmed this action</label>')
+ const action=$('edit').elements.action
+ action.onchange=()=>{
+ $('params').innerHTML=({reattempt:field('date','date')+options('slot',['morning','afternoon','evening'])+'Today through three days ahead (IST), excluding Sunday',address:field('line1')+field('landmark')+field('city')+field('pincode'),rto:'Confirm return to origin', 'payment-mode':'Switch to prepaid'})[action.value]
+ $('edit').elements.confirmed.checked=false
+ }
+ action.onchange()
+}
+$('edit').onsubmit=async e=>{
+ e.preventDefault()
+ const data=Object.fromEntries(new FormData(e.target))
+ const button=e.submitter
+ button.disabled=true
+ $('feedback').textContent='Waiting for TMS…'
+ try{
+ const response=await fetch(data.action?api+'/'+selected:'/api/sandbox',{method:'POST',body:JSON.stringify(data)})
+ if(!response.ok)throw Error()
+ const result=await response.json()
+ $('editor').close()
+ await refresh()
+ if(!data.action){
+ selected=result.id
+ showTimeline=false
+ detail()
+ $('panel').showModal()
+ }
+ }catch{
+ $('feedback').textContent='Check the details and shipment status before retrying.'
+ }finally{button.disabled=false}
+}
 setInterval(()=>refresh(),4000)
 </script>
 </html>
+

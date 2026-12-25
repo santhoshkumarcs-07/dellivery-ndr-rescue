@@ -74,7 +74,7 @@ async function write(s,token){
  s.action=action
  s.resolved=Date.now()
  s.status=action==='opt-out'?'stopped':action==='rto'?'rto':'rescued'
- log(s,'TMS confirmed '+action)
+ log(s,'TMS confirmed '+action+ (payload.date?' · '+payload.date+' '+payload.slot:''))
  if(reply && !blocked(s))say(s,'agent',reply)
  save(s)
 }
@@ -117,6 +117,33 @@ async function respond(s,text,token,staff){
  if(result.text && !blocked(s))say(s,'agent',result.text)
  save(s)
 }
+async function resolveCase(s,body){
+ if(s.status!=='human'||s.pending||blocked(s)||!body.confirmed)return false
+ const {action}=body
+ let payload
+ if(action==='reattempt'){
+ const today=new Date(Date.now()+19800000).toISOString().slice(0,10)
+ const day=Date.parse(body.date)
+ if(!/^\d{4}-\d\d-\d\d$/.test(body.date)||!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==body.date||day<Date.parse(today)||day>Date.parse(today)+259200000||!new Date(day).getUTCDay()||!['morning','afternoon','evening'].includes(body.slot))return false
+ payload={date:body.date,slot:body.slot,note:'Confirmed by operations'}
+ }else if(action==='address'){
+ const {line1,city,landmark,pincode}=body
+ if(![line1,city,landmark].every(v=>typeof v==='string'&&v.trim())||!/^[1-9]\d{5}$/.test(pincode))return false
+ const check=await request(key,'/v1/pincodes/'+pincode)
+ log(s,'Pincode checked')
+ save(s)
+ if(!check.valid||!check.serviceable)return false
+ payload={line1,city,landmark,pincode}
+ }else if(action==='rto')payload={reason:'Customer confirmed return to operations'}
+ else if(action==='payment-mode')payload={mode:'prepaid'}
+ else return false
+ s.pending={action,payload,uid:randomUUID()}
+ log(s,'Operator requested '+action)
+ save(s)
+ await write(s,key)
+ return true
+}
+
 let syncing=false
 async function sync(){
  if(syncing)return
@@ -193,6 +220,15 @@ http.createServer(async(req,res)=>{
  if(raw.length>10000)return send({},413)
  }
  const body=JSON.parse(raw||'{}')
+  if(path==='/api/sandbox'){
+ const {reason_code,language,customer_name}=body
+ const created=await request(key,'/v1/sandbox/ndr',{reason_code,language,customer_name},randomUUID())
+ const awb=created.awb||created.ndr?.awb
+ const {events}=await page(key,1,awb)
+ const event=events.find(e=>e.awb===awb)
+ if(!event)return send({},503)
+ return send({id:start(event,key).id})
+ }
  if(path==='/api/sync'){await sync();return send({ok:true})}
  if(path==='/api/eval/conversations'){
  const {awb,tms_api_key}=body
@@ -210,6 +246,7 @@ http.createServer(async(req,res)=>{
  const s=load(id)
  if(!s||s.evalMode!==evaluation)return send({},404)
  const staff=channel==='ops'
+ if(staff&&body.action)return await resolveCase(s,body)?send(s):send({},422)
  if(staff&&body.takeover&&s.status==='active'){
  s.status='human'
  log(s,'Human takeover')
@@ -224,3 +261,4 @@ http.createServer(async(req,res)=>{
  })
  }catch{send({error:'Request could not be completed'},503)}
 }).listen(Number(PORT),()=>console.log('Listening on '+PORT))
+
